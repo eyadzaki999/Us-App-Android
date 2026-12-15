@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مساحتنا — Us.</title><link rel="preconnect" href="https://wuxtvakvbiwufpgjkagq.supabase.co"><link rel="stylesheet" href="style.css"></head><body>
+<div id="intro" aria-label="Us"><div class="orb o1"></div><div class="orb o2"></div><button class="mark" id="enterBtn" aria-label="Us">Us</button></div>
+<div id="app" class="locked"><header><h1>مساحتنا <span style="font-size:.55em">Us.</span></h1><p>مكان يجمع حكاياتنا، ذكرياتنا، وكل الكلام اللي له معنى.</p></header>
+<nav id="nav"></nav><main id="main"></main><footer>مساحتنا <button class="btn sm" id="out">خروج</button></footer></div>
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<script src="shared.js"></script>
+<script>
+const {$,el}=US,PREVIEW=new URLSearchParams(location.search).has('preview');
+let cur='home',msgs=[],other=null,replyTo=null,privNote='';
+const intro=$('intro'),app=$('app');document.body.style.overflow='hidden';
+$('enterBtn').onclick=()=>{intro.classList.add('gone');intro.setAttribute('aria-hidden','true');app.classList.remove('locked');document.body.style.overflow='';setTimeout(()=>intro.remove(),900);US.start(boot)};
+$('out').onclick=()=>US.logout();
+const items=k=>US.content.filter(c=>c.kind===k&&(PREVIEW||c.published));
+const fmt=d=>d?new Date(d).toLocaleDateString('ar-EG'):'';
+async function boot(){try{await US.load();await loadMsgs();await loadPriv()}catch(e){document.body.append(el('p','خطأ في تحميل البيانات: '+e.message,'err'));return}draw();US.watch(async()=>{await US.load().catch(()=>{});await loadMsgs();draw()})}
+async function loadMsgs(){const r=await US.sb.from('talk_messages').select('*').order('created_at',{ascending:false});msgs=r.error?[]:r.data;const o=await US.sb.from('pair_members').select('user_id').eq('pair_id',US.pair).neq('user_id',US.user.id).maybeSingle();other=o.data?o.data.user_id:null}
+async function loadPriv(){const r=await US.sb.from('private_notes').select('body').eq('user_id',US.user.id).maybeSingle();privNote=r.data?r.data.body:''}
+function item(h,sub,p){const c=el('article',null,'item');if(h)c.append(el('h3',h));if(sub)c.append(el('span',sub,'pill'));if(p)c.append(el('p',p));return c}
+const R={
+timeline:b=>items('memory').forEach(m=>b.append(item(m.title,fmt((m.metadata||{}).date),m.body))),
+gallery:b=>{const g=el('div',null,'media-grid');items('media').forEach(m=>g.append(US.mediaNode(m)));b.append(g)},
+capsule:b=>items('capsule').forEach(m=>{const lock=m.unlock_at&&new Date(m.unlock_at)>new Date();b.append(lock?item('🔒 '+(m.title||'رسالة'),'تُفتح في '+fmt(m.unlock_at),'لسه مقفولة'):item(m.title,fmt(m.unlock_at),m.body))}),
+playlist:b=>items('playlist').forEach(m=>{const c=el('article',null,'item');c.append(el('h3',m.title||'قائمة تشغيل'));const u=(m.metadata||{}).url,f=US.spotifyFrame(u);if(f)c.append(f);else c.append(el('p','رابط Spotify غير صالح','err'));if(m.body)c.append(el('p',m.body,'hint'));b.append(c)}),
+surprise:(b,s)=>{const a=items('surprise'),o=el('div'),bt=el('button',s.btn,'btn primary');b.append(bt,o);bt.onclick=()=>{if(!a.length){o.replaceChildren(el('p','لسه مفيش مفاجآت.','hint'));return}const d=new Date().toISOString().slice(0,10),x=a[[...d].reduce((t,c)=>t+c.charCodeAt(0),0)%a.length];o.replaceChildren(item(x.title,'',x.body))}},
+quiz:(b,s)=>items('quiz').forEach(q=>{const c=item(q.title),a=el('p','','ok'),bt=el('button',s.btn,'btn sm');bt.onclick=()=>a.textContent=q.body||'';c.append(bt,a);b.append(c)}),
+calendar:b=>items('event').sort((x,y)=>((x.metadata||{}).date||'').localeCompare((y.metadata||{}).date||'')).forEach(m=>b.append(item(m.title,fmt((m.metadata||{}).date),m.body))),
+notes:b=>items('note').forEach(m=>b.append(item(m.title,'',m.body))),
+talk:(b,s)=>{const sub=el('input'),body=el('textarea');sub.id='tsub';body.id='tbody';sub.placeholder='العنوان';body.rows=4;body.placeholder='اكتب رسالتك…';sub.value=window._ts||'';body.value=window._tb||'';sub.oninput=()=>window._ts=sub.value;body.oninput=()=>window._tb=body.value;
+const st=el('p','','hint'),bt=el('button',s.btn,'btn primary');
+bt.onclick=async()=>{if(!other){st.textContent='لسه الطرف الآخر ما انضمش للمساحة.';return}if(!body.value.trim()){st.textContent='اكتب رسالة أولًا.';return}const r=await US.sb.from('talk_messages').insert({pair_id:US.pair,sender_id:US.user.id,recipient_id:other,subject:sub.value.trim()||'نتكلم',body:body.value.trim(),reply_to:replyTo});if(r.error){st.textContent='فشل الإرسال: '+r.error.message;return}window._ts=window._tb='';replyTo=null;await loadMsgs();draw()};
+if(replyTo)b.append(el('p','ردًا على رسالة','pill'));b.append(el('label','العنوان'),sub,el('label','الرسالة'),body,bt,st);
+for(const[name,mine]of[['صندوق الوارد',false],['الصادر',true]]){b.append(el('h2',name));const l=msgs.filter(m=>mine?m.sender_id===US.user.id:m.recipient_id===US.user.id);if(!l.length)b.append(el('p','فاضي.','hint'));l.forEach(m=>{const c=item(m.subject,fmt(m.created_at)+' • '+(m.status==='new'?'جديدة':m.status==='read'?'مقروءة':'تم الحل'),m.body);if(!mine){const r=el('button','رد','btn sm');r.onclick=()=>{replyTo=m.id;window._ts='Re: '+m.subject;draw()};c.append(r);if(m.status==='new'){const k=el('button','تمت القراءة','btn sm');k.onclick=async()=>{await US.sb.from('talk_messages').update({status:'read',read_at:new Date().toISOString()}).eq('id',m.id);await loadMsgs();draw()};c.append(k)}}b.append(c)})}},
+private:(b,s)=>{const t=el('textarea'),st=el('p','','hint'),bt=el('button',s.btn,'btn primary');t.rows=6;t.value=privNote;t.oninput=()=>privNote=t.value;bt.onclick=async()=>{const r=await US.sb.from('private_notes').upsert({user_id:US.user.id,body:t.value,updated_at:new Date().toISOString()});st.textContent=r.error?'فشل الحفظ: '+r.error.message:'اتحفظت (خاصة بحسابك فقط).';st.className=r.error?'err':'ok'};b.append(t,bt,st)}};
+function draw(){const nav=$('nav'),main=$('main');nav.replaceChildren();main.replaceChildren();
+const list=US.SECTIONS.map(d=>US.secInfo(d.k)).filter(s=>PREVIEW||s.vis).sort((a,b)=>a.order-b.order);if(!list.find(s=>s.k===cur))cur=list[0]?.k;
+if(PREVIEW)main.append(el('p','وضع المعاينة: تظهر المسودات والأقسام المخفية','pill'));
+list.forEach(s=>{const b=el('button',s.title);if(s.k===cur)b.className='active';b.onclick=()=>{cur=s.k;draw()};nav.append(b);
+const v=el('section',null,'view'+(s.k===cur?' active':'')),c=el('div',null,'card'+(s.k==='home'?' hero':''));v.append(c);main.append(v);
+if(s.k==='home'){c.append(el('span','مساحتنا المشتركة','pill'),el('h2',s.title),el('p',s.desc));const st=el('div',null,'stats');[['ذكرى',items('memory').length],['ملفات',items('media').length],['رسائل',msgs.length],['قوائم أغاني',items('playlist').length]].forEach(([n,x])=>{const d=el('div',null,'stat');d.append(el('strong',x),n);st.append(d)});c.append(st);return}
+c.append(el('h2',s.title));if(s.desc)c.append(el('p',s.desc,'hint'));const body=el('div');c.append(body);R[s.k](body,s);
+if(s.kind&&!items(s.kind).length)body.append(el('p','لسه مفيش محتوى هنا — أضفه من لوحة الإدارة.','hint'))})}
+</script></body></html>

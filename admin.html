@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مساحتنا — لوحة الإدارة</title><link rel="preconnect" href="https://wuxtvakvbiwufpgjkagq.supabase.co"><link rel="stylesheet" href="style.css"></head><body>
+<div class="wrap"><header><h1>لوحة الإدارة</h1><div class="row" style="justify-content:center"><a class="btn" href="index.html?preview=1" target="_blank">معاينة الموقع (بالمسودات)</a><a class="btn" href="index.html">الموقع</a><button class="btn" id="out">خروج</button></div></header>
+<div class="tabs" id="tabs"></div><div id="panel"></div></div>
+<script src="config.js"></script>
+<script src="supabase.js"></script>
+<script src="shared.js"></script>
+<script>
+const {$,el}=US;let cur='home',edit=null,msg='';
+const LBL={memory:'ذكرى',media:'صورة / فيديو / صوت',playlist:'Spotify (Playlist / Album / Track)',capsule:'رسالة للمستقبل',surprise:'مفاجأة',quiz:'سؤال (العنوان=السؤال، النص=الإجابة)',event:'مناسبة',note:'ملاحظة'};
+$('out').onclick=()=>US.logout();US.start(async()=>{await refresh();US.watch(refresh)});
+async function refresh(){try{await US.load()}catch(e){msg='خطأ: '+e.message}draw()}
+function field(lbl,node){const w=el('div');w.append(el('label',lbl),node);return w}
+function inp(v,type,ph){const i=el('input');i.type=type||'text';i.value=v||'';if(ph)i.placeholder=ph;return i}
+function draw(){const tabs=$('tabs'),p=$('panel');tabs.replaceChildren();p.replaceChildren();
+US.SECTIONS.map(d=>US.secInfo(d.k)).sort((a,b)=>a.order-b.order).forEach(s=>{const b=el('button',s.title+(s.vis?'':' (مخفي)'),'btn'+(s.k===cur?' primary':''));b.onclick=()=>{cur=s.k;edit=null;msg='';draw()};tabs.append(b)});
+const s=US.secInfo(cur);if(msg)p.append(el('p',msg,msg.startsWith('خطأ')?'err':'ok'));
+// section settings
+const c=el('div',null,'card'),t=inp(s.title),d=el('textarea'),bt=inp(s.btn),o=inp(s.order,'number'),v=inp('','checkbox');d.rows=3;d.value=s.desc;v.checked=s.vis;
+const sv=el('button','حفظ إعدادات القسم','btn primary');
+sv.onclick=async()=>{const r=await US.sb.from('site_sections').upsert({pair_id:US.pair,key:cur,title:t.value.trim(),description:d.value.trim(),visible:v.checked,sort_order:+o.value||0,settings:{button:bt.value.trim()},updated_at:new Date().toISOString()},{onConflict:'pair_id,key'});msg=r.error?'خطأ: '+r.error.message:'تم حفظ إعدادات القسم';await refresh()};
+const lv=el('label','إظهار القسم في الموقع');lv.append(v);
+c.append(el('h2','إعدادات القسم'),field('عنوان القسم',t),field('الوصف / النص',d));if(s.btn||['talk','surprise','quiz','private'].includes(cur))c.append(field('نص الزر',bt));c.append(field('ترتيب القسم (رقم)',o),lv,sv);
+if(cur==='home')c.append(el('p','كود المساحة لدعوة الحساب الثاني: '+US.pair,'hint'));
+p.append(c);
+if(s.kind)p.append(contentPanel(s.kind))}
+function contentPanel(kind){const c=el('div',null,'card'),list=US.content.filter(x=>x.kind===kind);c.append(el('h2','المحتوى'));
+if(!list.length)c.append(el('p','لسه مفيش عناصر. أضف أول عنصر من النموذج تحت.','hint'));
+list.forEach((x,i)=>{const it=el('div',null,'item'),r=el('div',null,'row'),m=x.metadata||{};it.append(el('strong',(x.title||'(بدون عنوان)')+(x.published?'':' — مسودة')));if(kind==='media')it.append(US.mediaNode(x));
+const btn=(l,f,cl)=>{const b=el('button',l,'btn sm '+(cl||''));b.onclick=f;r.append(b)};
+btn('↑',()=>move(list,i,-1));btn('↓',()=>move(list,i,1));
+btn(x.published?'إخفاء':'نشر',async()=>{await US.sb.from('content').update({published:!x.published,updated_at:new Date().toISOString()}).eq('id',x.id);refresh()});
+btn('تعديل',()=>{edit=x;draw();window.scrollTo(0,document.body.scrollHeight)});
+btn('حذف',async()=>{if(!confirm('حذف العنصر نهائيًا؟'))return;if(x.storage_path)await US.sb.storage.from('us-media').remove([x.storage_path]);const e=(await US.sb.from('content').delete().eq('id',x.id)).error;msg=e?'خطأ: '+e.message:'تم الحذف';refresh()},'danger');it.append(r);c.append(it)});
+c.append(form(kind));return c}
+async function move(list,i,dir){const j=i+dir;if(j<0||j>=list.length)return;const a=list.slice();[a[i],a[j]]=[a[j],a[i]];await Promise.all(a.map((x,n)=>US.sb.from('content').update({sort_order:n}).eq('id',x.id)));refresh()}
+function form(kind){const f=el('div'),x=edit&&edit.kind===kind?edit:null,m=(x&&x.metadata)||{};
+f.append(el('h2',x?'تعديل عنصر':'إضافة: '+LBL[kind]));
+const ti=inp(x&&x.title),bo=el('textarea'),da=inp(m.date,'date'),un=inp(x&&x.unlock_at?x.unlock_at.slice(0,16):'','datetime-local'),ur=inp(m.url,'url','https://…'),fi=inp('','file'),pu=inp('','checkbox');bo.rows=4;bo.value=(x&&x.body)||'';pu.checked=x?x.published:true;fi.accept='image/*,video/*,audio/*';
+const st=el('p','','hint');
+if(kind==='playlist'){ur.placeholder='https://open.spotify.com/playlist/…';ur.onchange=async()=>{if(!US.spotify(ur.value)){st.textContent='الرابط لازم يكون Playlist أو Album أو Track من Spotify';st.className='err';return}st.textContent='';if(ti.value)return;try{const r=await fetch('https://open.spotify.com/oembed?url='+encodeURIComponent(ur.value));ti.value=(await r.json()).title||''}catch{}}}
+f.append(field(kind==='quiz'?'السؤال':'العنوان',ti));
+if(kind==='playlist')f.append(field('رابط Spotify',ur));
+if(kind==='media')f.append(field('رابط خارجي (صورة/فيديو)',ur),field('أو ارفع ملف (حتى 50MB)',fi));
+if(['memory','event'].includes(kind))f.append(field('التاريخ',da));
+if(kind==='capsule')f.append(field('موعد الفتح',un));
+f.append(field(kind==='quiz'?'الإجابة':'النص / الوصف',bo));
+const lp=el('label','منشور (غير ذلك = مسودة)');lp.append(pu);f.append(lp);
+const sv=el('button',x?'حفظ التعديل':'إضافة','btn primary');f.append(sv);if(x){const cn=el('button','إلغاء','btn');cn.onclick=()=>{edit=null;draw()};f.append(cn)}f.append(st);
+sv.onclick=async()=>{st.className='err';st.textContent='';const meta={...m};
+try{if(kind==='playlist'){if(!US.spotify(ur.value))throw Error('رابط Spotify غير صالح');meta.url=ur.value.trim()}
+let sp=x&&x.storage_path||null;
+if(kind==='media'){const file=fi.files[0];if(file){const u=await US.upload(file);if(sp)await US.sb.storage.from('us-media').remove([sp]);sp=u.path;meta.mtype=u.mtype;delete meta.url}else if(ur.value.trim()){const u=US.safeUrl(ur.value.trim());if(!u)throw Error('الرابط غير صالح (http/https فقط)');meta.url=u;if(!meta.mtype||!file)meta.mtype=/\.(mp4|webm|mov|m4v)(\?|$)/i.test(u)?'video':/\.(mp3|wav|ogg|m4a)(\?|$)/i.test(u)?'audio':'image';sp=null}else if(!sp)throw Error('ارفع ملف أو ضع رابط')}
+if(['memory','event'].includes(kind))meta.date=da.value;
+if(!ti.value.trim()&&kind!=='media')throw Error('العنوان مطلوب');
+const row={title:ti.value.trim(),body:bo.value.trim(),metadata:meta,storage_path:sp,unlock_at:kind==='capsule'&&un.value?new Date(un.value).toISOString():null,published:pu.checked,updated_at:new Date().toISOString()};
+const r=x?await US.sb.from('content').update(row).eq('id',x.id):await US.sb.from('content').insert({...row,pair_id:US.pair,created_by:US.user.id,kind,sort_order:US.content.filter(z=>z.kind===kind).length});
+if(r.error)throw r.error;edit=null;msg=x?'تم حفظ التعديل':'تمت الإضافة';await refresh()}catch(e){st.textContent='خطأ: '+(e.message||e)}};
+return f}
+</script></body></html>

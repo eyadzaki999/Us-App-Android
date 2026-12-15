@@ -1,0 +1,1 @@
+window.US_CONFIG={url:"https://wuxtvakvbiwufpgjkagq.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind1eHR2YWt2Yml3dWZwZ2prYWdxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTczNTc4NTksImV4cCI6MjExMjkzMzg1OX0.sDMhgsPagDfOBwhfwCPlqoFn91fy2Z7bpAKOATMxFIU"};
