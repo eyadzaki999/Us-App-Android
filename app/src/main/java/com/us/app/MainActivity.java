@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
     private TextView errorText;
 
     private static final String WEBSITE_URL =
-            "https://us-our-space.netlify.app/";
+            "https://us-app-android.vercel.app/";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
