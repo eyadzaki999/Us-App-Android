@@ -26,16 +26,79 @@ U.upload=async f=>{if(!/^(image|video|audio)\//.test(f.type))throw Error('نوع
 U.load=async()=>{const[a,b]=await Promise.all([U.sb.from('content').select('*').eq('pair_id',U.pair).order('sort_order').order('created_at',{ascending:false}),U.sb.from('site_sections').select('*').eq('pair_id',U.pair)]);if(a.error||b.error)throw(a.error||b.error);U.content=a.data;U.secs=Object.fromEntries(b.data.map(s=>[s.key,s]))};
 U.watch=fn=>{let t;const f=()=>{clearTimeout(t);t=setTimeout(fn,400)};U.sb.channel('us-'+U.pair).on('postgres_changes',{event:'*',schema:'public',table:'content',filter:'pair_id=eq.'+U.pair},f).on('postgres_changes',{event:'*',schema:'public',table:'site_sections',filter:'pair_id=eq.'+U.pair},f).on('postgres_changes',{event:'*',schema:'public',table:'talk_messages',filter:'pair_id=eq.'+U.pair},f).subscribe()};
 function authUI(){let a=$('auth');if(!a){a=el('div');a.id='auth';document.body.append(a)}a.replaceChildren();const c=el('div',null,'card auth-card');a.append(c);return c}
-U.start=async ready=>{try{await start0(ready)}catch(e){const c=authUI();c.append(el('h2','تعذّر التشغيل'),el('p',location.protocol==='file:'?'الموقع مفتوح كملف مباشر (file://) والمتصفح يمنع تسجيل الدخول بهذه الطريقة. انشر المجلد public على استضافة (Netlify Drop أو Vercel) وافتح الرابط، أو شغّله بـ npm run dev.':'خطأ: '+(e.message||e),'err'))}};
+U.start=async ready=>{try{await start0(ready)}catch(e){const c=authUI();c.append(el('h2','تعذّر التشغيل'),el('p',location.protocol==='file:'?'الموقع مفتوح كملف مباشر (file://) والمتصفح يمنع تسجيل الدخول بهذه الطريقة. انشر المجلد public على استضافة وافتح الرابط.':'خطأ: '+(e.message||e),'err'))}};
 async function start0(ready){
  if(!C.url||!C.key||typeof supabase==='undefined'){authUI().append(el('h2','الإعداد ناقص'),el('p','حدّد SUPABASE_URL و SUPABASE_ANON_KEY ثم أعد البناء (راجع README).'));return}
  U.sb=supabase.createClient(C.url,C.key);
  const{data:{session}}=await U.sb.auth.getSession();
- if(!session)return login(ready);U.user=session.user;pairStep(ready)}
-function login(ready){const c=authUI(),em=el('input'),pw=el('input'),st=el('p','','hint');em.type='email';em.placeholder='البريد الإلكتروني';em.autocomplete='email';pw.type='password';pw.placeholder='كلمة المرور (6 أحرف على الأقل)';pw.autocomplete='current-password';
-const go=async()=>{st.textContent='جارٍ تسجيل الدخول...';const email=em.value.trim().toLowerCase();if(!['eyadaymanzaki@gmail.com','drmennamostafa2@gmail.com'].includes(email)){st.textContent='هذا الحساب غير مسموح له بالدخول.';return}const r=await U.sb.auth.signInWithPassword({email,password:pw.value});if(r.error){st.textContent='تعذّر تسجيل الدخول. راجع البريد وكلمة المرور.';return}U.user=r.data.user;pairStep(ready)};
-const b1=el('button','تسجيل الدخول','btn primary');b1.onclick=go;
-c.append(el('h2','أهلًا بيك'),el('p','الدخول متاح للحسابين المحددين فقط.','hint'),em,pw,b1,st)}
+ if(!session)return login(ready);
+ U.user=session.user;
+ const gate=await checkDevice(session.access_token);
+ if(!gate.ok){await U.sb.auth.signOut();return login(ready,gate.message)}
+ pairStep(ready)
+}
+const ACCOUNTS=[
+ {name:'EYAD',email:'eyadaymanzaki@gmail.com'},
+ {name:'MENNA',email:'drmennamostafa2@gmail.com'}
+];
+function deviceId(){
+ let id=localStorage.getItem('us_device_id');
+ if(!id){id=crypto.randomUUID();localStorage.setItem('us_device_id',id)}
+ return id;
+}
+async function checkDevice(accessToken){
+ try{
+  const r=await fetch(C.url+'/functions/v1/device-guard',{method:'POST',headers:{'Content-Type':'application/json','apikey':C.key,'Authorization':'Bearer '+accessToken},body:JSON.stringify({device_id:deviceId()})});
+  const j=await r.json();
+  if(!r.ok||j.allowed!==true)return{ok:false,message:j.message||'تعذّر السماح بهذا الجهاز. الحد الأقصى جهازان لكل حساب.'};
+  return{ok:true};
+ }catch(e){return{ok:false,message:'تعذّر الاتصال بخدمة التحقق من الأجهزة. تأكد من الإنترنت وحاول مرة أخرى.'}}
+}
+function login(ready,initialMessage=''){
+ const c=authUI(),pick=el('select'),pw=el('input'),st=el('p',initialMessage,'hint');
+ ACCOUNTS.forEach(a=>{const o=el('option',a.name);o.value=a.email;pick.append(o)});
+ pw.type='password';pw.placeholder='كلمة المرور';pw.autocomplete='current-password';
+ const go=async()=>{
+  st.textContent='جارٍ تسجيل الدخول...';
+  const r=await U.sb.auth.signInWithPassword({email:pick.value,password:pw.value});
+  if(r.error){st.textContent='تعذّر تسجيل الدخول. راجع كلمة المرور.';return}
+  const gate=await checkDevice(r.data.session.access_token);
+  if(!gate.ok){await U.sb.auth.signOut();st.textContent=gate.message;return}
+  U.user=r.data.user;pairStep(ready)
+ };
+ const b1=el('button','تسجيل الدخول','btn primary');b1.onclick=go;
+ const reset=el('button','إنشاء كلمة مرور / نسيت كلمة المرور','btn');reset.type='button';
+ reset.onclick=()=>passwordSetup(c,pick,st,ready);
+ c.append(el('h2','أهلًا بيك'),el('p','اختار الحساب. الدخول متاح للحسابين المحددين فقط، ولكل حساب جهازان كحد أقصى.','hint'),pick,pw,b1,reset,st)
+}
+function passwordSetup(c,pick,st,ready){
+ c.querySelectorAll('.otp-step').forEach(n=>n.remove());
+ const send=el('button','إرسال كود التحقق للإيميل','btn');
+ const code=el('input'),newPw=el('input'),verify=el('button','تأكيد الكود وحفظ كلمة المرور','btn primary');
+ code.className='otp-step';newPw.className='otp-step';verify.className='otp-step';
+ code.inputMode='numeric';code.autocomplete='one-time-code';code.placeholder='كود التحقق المكوّن من 6 أرقام';
+ newPw.type='password';newPw.autocomplete='new-password';newPw.placeholder='كلمة المرور الجديدة (8 أحرف على الأقل)';
+ code.hidden=true;newPw.hidden=true;verify.hidden=true;
+ send.onclick=async()=>{
+  st.textContent='جارٍ إرسال كود التحقق...';
+  const{error}=await U.sb.auth.signInWithOtp({email:pick.value,options:{shouldCreateUser:false}});
+  if(error){st.textContent='تعذّر إرسال الكود: '+error.message;return}
+  code.hidden=false;newPw.hidden=false;verify.hidden=false;st.textContent='راجع بريد الحساب المختار وأدخل كود التحقق.';
+ };
+ verify.onclick=async()=>{
+  if(!/^\\d{6}$/.test(code.value.trim())){st.textContent='اكتب كود التحقق المكوّن من 6 أرقام.';return}
+  if(newPw.value.length<8){st.textContent='كلمة المرور لازم تكون 8 أحرف على الأقل.';return}
+  st.textContent='جارٍ التحقق...';
+  const{data,error}=await U.sb.auth.verifyOtp({email:pick.value,token:code.value.trim(),type:'email'});
+  if(error||!data.session){st.textContent='الكود غير صحيح أو انتهت صلاحيته.';return}
+  const{error:pwError}=await U.sb.auth.updateUser({password:newPw.value});
+  if(pwError){st.textContent='تم التحقق، لكن تعيين كلمة المرور فشل: '+pwError.message;return}
+  const gate=await checkDevice(data.session.access_token);
+  if(!gate.ok){await U.sb.auth.signOut();st.textContent=gate.message+' تواصل لاستبدال جهاز قديم.';return}
+  U.user=data.user;st.textContent='تم إعداد كلمة المرور بنجاح.';pairStep(ready)
+ };
+ c.append(send,code,newPw,verify)
+}
 async function pairStep(ready){
  const{data,error}=await U.sb.from('pair_members').select('pair_id').eq('user_id',U.user.id).maybeSingle();
  if(error){authUI().append(el('p','تعذّر الاتصال: '+error.message,'err'));return}
