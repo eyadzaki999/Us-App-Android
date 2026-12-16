@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>مساحتنا — Us</title><link rel="preconnect" href="https://wuxtvakvbiwufpgjkagq.supabase.co"><link rel="stylesheet" href="style.css"></head><body>
+<title>M&E — Us</title><link rel="preconnect" href="https://wuxtvakvbiwufpgjkagq.supabase.co"><link rel="stylesheet" href="style.css"></head><body>
 <div id="intro" aria-label="Us"><div class="orb o1"></div><div class="orb o2"></div><button class="mark" id="enterBtn" aria-label="Us">Us</button></div>
-<div id="app" class="locked"><header><h1>مساحتنا <span style="font-size:.55em">Us</span></h1><p>مكان يجمع حكاياتنا، ذكرياتنا، وكل الكلام اللي له معنى.</p></header>
-<nav id="nav"></nav><main id="main"></main><footer>مساحتنا <button class="btn sm" id="out">خروج</button></footer></div>
+<div id="app" class="locked"><header><h1>M&E <span style="font-size:.55em">Us</span></h1><p>مكان يجمع حكاياتنا، ذكرياتنا، وكل الكلام اللي له معنى.</p></header>
+<nav id="nav"></nav><main id="main"></main><footer>M&E <button class="btn sm" id="out">خروج</button></footer></div>
 <script src="config.js"></script>
 <script src="supabase.js"></script>
 <script src="shared.js"></script>
@@ -39,7 +39,7 @@ const list=US.SECTIONS.map(d=>US.secInfo(d.k)).filter(s=>PREVIEW||s.vis).sort((a
 if(PREVIEW)main.append(el('p','وضع المعاينة: تظهر المسودات والأقسام المخفية','pill'));
 list.forEach(s=>{const b=el('button',s.title);if(s.k===cur)b.className='active';b.onclick=()=>{cur=s.k;draw()};nav.append(b);
 const v=el('section',null,'view'+(s.k===cur?' active':'')),c=el('div',null,'card'+(s.k==='home'?' hero':''));v.append(c);main.append(v);
-if(s.k==='home'){c.append(el('span','مساحتنا المشتركة','pill'),el('h2',s.title),el('p',s.desc));const st=el('div',null,'stats');[['ذكرى',items('memory').length],['ملفات',items('media').length],['رسائل',msgs.length],['قوائم أغاني',items('playlist').length]].forEach(([n,x])=>{const d=el('div',null,'stat');d.append(el('strong',x),n);st.append(d)});c.append(st);return}
+if(s.k==='home'){c.append(el('span','M&E المشتركة','pill'),el('h2',s.title),el('p',s.desc));const st=el('div',null,'stats');[['ذكرى',items('memory').length],['ملفات',items('media').length],['رسائل',msgs.length],['قوائم أغاني',items('playlist').length]].forEach(([n,x])=>{const d=el('div',null,'stat');d.append(el('strong',x),n);st.append(d)});c.append(st);return}
 c.append(el('h2',s.title));if(s.desc)c.append(el('p',s.desc,'hint'));const body=el('div');c.append(body);R[s.k](body,s);
 if(s.kind&&!items(s.kind).length)body.append(el('p','لسه مفيش محتوى هنا — أضفه من لوحة الإدارة.','hint'))})}
 </script></body></html>
