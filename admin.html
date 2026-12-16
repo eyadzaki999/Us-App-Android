@@ -37,12 +37,12 @@ c.append(form(kind));return c}
 async function move(list,i,dir){const j=i+dir;if(j<0||j>=list.length)return;const a=list.slice();[a[i],a[j]]=[a[j],a[i]];await Promise.all(a.map((x,n)=>US.sb.from('content').update({sort_order:n}).eq('id',x.id)));refresh()}
 function form(kind){const f=el('div'),x=edit&&edit.kind===kind?edit:null,m=(x&&x.metadata)||{};
 f.append(el('h2',x?'تعديل عنصر':'إضافة: '+LBL[kind]));
-const ti=inp(x&&x.title),bo=el('textarea'),da=inp(m.date,'date'),un=inp(x&&x.unlock_at?x.unlock_at.slice(0,16):'','datetime-local'),ur=inp(m.url,'url','https://…'),fi=inp('','file'),pu=inp('','checkbox');bo.rows=4;bo.value=(x&&x.body)||'';pu.checked=x?x.published:true;fi.accept='image/*,video/*,audio/*';
+const ti=inp(x&&x.title),bo=el('textarea'),da=inp(m.date,'date'),un=inp(x&&x.unlock_at?x.unlock_at.slice(0,16):'','datetime-local'),ur=inp(m.url,'url','https://…'),fi=inp('','file'),pu=inp('','checkbox');bo.rows=4;bo.value=(x&&x.body)||'';pu.checked=x?x.published:true;fi.accept='image/*,video/*,audio/*';fi.multiple=true;
 const st=el('p','','hint');
 if(kind==='playlist'){ur.placeholder='https://open.spotify.com/playlist/…';ur.onchange=async()=>{if(!US.spotify(ur.value)){st.textContent='الرابط لازم يكون Playlist أو Album أو Track من Spotify';st.className='err';return}st.textContent='';if(ti.value)return;try{const r=await fetch('https://open.spotify.com/oembed?url='+encodeURIComponent(ur.value));ti.value=(await r.json()).title||''}catch{}}}
 f.append(field(kind==='quiz'?'السؤال':'العنوان',ti));
 if(kind==='playlist')f.append(field('رابط Spotify',ur));
-if(kind==='media')f.append(field('رابط خارجي (صورة/فيديو)',ur),field('أو ارفع ملف (حتى 50MB)',fi));
+if(kind==='media')f.append(field('رابط خارجي (صورة/فيديو)',ur),field('ارفع عدة صور أو فيديوهات (حتى 50MB لكل ملف حاليًا)',fi));
 if(['memory','event'].includes(kind))f.append(field('التاريخ',da));
 if(kind==='capsule')f.append(field('موعد الفتح',un));
 f.append(field(kind==='quiz'?'الإجابة':'النص / الوصف',bo));
@@ -50,12 +50,29 @@ const lp=el('label','منشور (غير ذلك = مسودة)');lp.append(pu);f.a
 const sv=el('button',x?'حفظ التعديل':'إضافة','btn primary');sv.type='button';f.append(sv);if(x){const cn=el('button','إلغاء','btn');cn.onclick=()=>{edit=null;draw()};f.append(cn)}f.append(st);
 sv.onclick=async(ev)=>{ev.preventDefault();if(sv.disabled)return;sv.disabled=true;sv.textContent='جارٍ الحفظ...';st.className='hint';st.textContent=kind==='media'?'جارٍ تجهيز الصورة ورفعها...':'جارٍ الحفظ...';const meta={...m};
 try{if(kind==='playlist'){if(!US.spotify(ur.value))throw Error('رابط Spotify غير صالح');meta.url=ur.value.trim()}
-let sp=x&&x.storage_path||null;
-if(kind==='media'){const file=fi.files[0];if(file){const u=await US.upload(file);if(sp)await US.sb.storage.from('us-media').remove([sp]);sp=u.path;meta.mtype=u.mtype;delete meta.url}else if(ur.value.trim()){const u=US.safeUrl(ur.value.trim());if(!u)throw Error('الرابط غير صالح (http/https فقط)');meta.url=u;if(!meta.mtype||!file)meta.mtype=/\.(mp4|webm|mov|m4v)(\?|$)/i.test(u)?'video':/\.(mp3|wav|ogg|m4a)(\?|$)/i.test(u)?'audio':'image';sp=null}else if(!sp)throw Error('ارفع ملف أو ضع رابط')}
+if(kind==='media'){
+ const files=Array.from(fi.files||[]);
+ if(files.length){
+  if(x&&files.length>1)throw Error('أثناء تعديل عنصر اختر ملفًا واحدًا فقط؛ لإضافة مجموعة اضغط إلغاء أولًا.');
+  for(let i=0;i<files.length;i++){
+   const file=files[i],u=await US.upload(file),itemMeta={...meta,mtype:u.mtype};delete itemMeta.url;
+   const row={title:ti.value.trim()||(file.name.replace(/\\.[^.]+$/,'')||'ملف وسائط'),body:bo.value.trim(),metadata:itemMeta,storage_path:u.path,unlock_at:null,published:pu.checked,updated_at:new Date().toISOString()};
+   const r=x?await US.sb.from('content').update(row).eq('id',x.id):await US.sb.from('content').insert({...row,pair_id:US.pair,created_by:US.user.id,kind,sort_order:US.content.filter(z=>z.kind===kind).length+i});
+   if(r.error)throw r.error;
+   if(x&&x.storage_path)await US.sb.storage.from('us-media').remove([x.storage_path]);
+  }
+  edit=null;msg=files.length===1?'تمت إضافة الملف':'تم رفع '+files.length+' ملفات بنجاح';await refresh();return;
+ }
+ const sp=x&&x.storage_path||null;
+ if(ur.value.trim()){const u=US.safeUrl(ur.value.trim());if(!u)throw Error('الرابط غير صالح (http/https فقط)');meta.url=u;meta.mtype=/\\.(mp4|webm|mov|m4v)(\\?|$)/i.test(u)?'video':/\\.(mp3|wav|ogg|m4a)(\\?|$)/i.test(u)?'audio':'image'}else if(!sp)throw Error('اختر ملفات أو ضع رابطًا');
+ const row={title:ti.value.trim(),body:bo.value.trim(),metadata:meta,storage_path:sp,unlock_at:null,published:pu.checked,updated_at:new Date().toISOString()};
+ const r=x?await US.sb.from('content').update(row).eq('id',x.id):await US.sb.from('content').insert({...row,pair_id:US.pair,created_by:US.user.id,kind,sort_order:US.content.filter(z=>z.kind===kind).length});
+ if(r.error)throw r.error;edit=null;msg='تم حفظ الوسائط';await refresh();return;
+}
 if(['memory','event'].includes(kind))meta.date=da.value;
-if(!ti.value.trim()&&kind!=='media')throw Error('العنوان مطلوب');
-const row={title:ti.value.trim(),body:bo.value.trim(),metadata:meta,storage_path:sp,unlock_at:kind==='capsule'&&un.value?new Date(un.value).toISOString():null,published:pu.checked,updated_at:new Date().toISOString()};
+if(!ti.value.trim())throw Error('العنوان مطلوب');
+const row={title:ti.value.trim(),body:bo.value.trim(),metadata:meta,storage_path:null,unlock_at:kind==='capsule'&&un.value?new Date(un.value).toISOString():null,published:pu.checked,updated_at:new Date().toISOString()};
 const r=x?await US.sb.from('content').update(row).eq('id',x.id):await US.sb.from('content').insert({...row,pair_id:US.pair,created_by:US.user.id,kind,sort_order:US.content.filter(z=>z.kind===kind).length});
-if(r.error)throw r.error;edit=null;msg=x?'تم حفظ التعديل':'تمت الإضافة';await refresh()}catch(e){st.className='err';st.textContent='خطأ: '+(e.message||String(e))}finally{sv.disabled=false;sv.textContent=x?'حفظ التعديل':'إضافة'}};
+}catch(e){st.className='err';st.textContent='خطأ: '+(e.message||String(e))}finally{sv.disabled=false;sv.textContent=x?'حفظ التعديل':'إضافة'}};
 return f}
 </script></body></html>
