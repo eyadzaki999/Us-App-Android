@@ -1,4 +1,3 @@
-
 name: Build Us Android APK
 
 on:
@@ -28,6 +27,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+
+      - name: Generate Android launcher icon
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          mkdir -p app/src/main/res/mipmap-nodpi
+          rsvg-convert -w 512 -h 512 app/src/main/icon.svg > app/src/main/res/mipmap-nodpi/ic_launcher.png
 
       - name: Build APK
         run: gradle assembleDebug
