@@ -26,8 +26,9 @@ public class MainActivity extends Activity {
     private LinearLayout errorLayout;
     private TextView errorText;
 
-    private static final String WEBSITE_URL =
-            "https://us-app-android.vercel.app/admin.html";
+    private static final String WEBSITE_URL = BuildConfig.FLAVOR.equals("admin")
+            ? "https://us-app-android.vercel.app/admin.html"
+            : "https://us-app-android.vercel.app/";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
