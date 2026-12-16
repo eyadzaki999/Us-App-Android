@@ -14,7 +14,7 @@ const intro=$('intro'),app=$('app');document.body.style.overflow='hidden';
 $('enterBtn').onclick=()=>{intro.classList.add('gone');intro.setAttribute('aria-hidden','true');app.classList.remove('locked');document.body.style.overflow='';setTimeout(()=>intro.remove(),900);US.start(boot)};
 $('out').onclick=()=>US.logout();
 const items=k=>US.content.filter(c=>c.kind===k&&(PREVIEW||c.published));
-const fmt=d=>d?new Date(d).toLocaleDateString('ar-EG'):'';
+const fmt=d=>d?new Date(d).toLocaleDateString('en-GB-u-nu-latn'):'';
 async function boot(){try{await US.load();await loadMsgs();await loadPriv()}catch(e){document.body.append(el('p','خطأ في تحميل البيانات: '+e.message,'err'));return}draw();US.watch(async()=>{await US.load().catch(()=>{});await loadMsgs();draw()})}
 async function loadMsgs(){const r=await US.sb.from('talk_messages').select('*').order('created_at',{ascending:false});msgs=r.error?[]:r.data;const o=await US.sb.from('pair_members').select('user_id').eq('pair_id',US.pair).neq('user_id',US.user.id).maybeSingle();other=o.data?o.data.user_id:null}
 async function loadPriv(){const r=await US.sb.from('private_notes').select('body').eq('user_id',US.user.id).maybeSingle();privNote=r.data?r.data.body:''}
