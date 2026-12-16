@@ -14,4 +14,13 @@ android {
         versionCode 1
         versionName '1.0'
     }
+
+    flavorDimensions += 'edition'
+    productFlavors {
+        admin {
+            dimension 'edition'
+            applicationIdSuffix '.admin'
+            versionNameSuffix '-admin'
+        }
+    }
 }
