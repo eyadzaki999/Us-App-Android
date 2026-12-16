@@ -30,7 +30,12 @@ U.start=async ready=>{try{await start0(ready)}catch(e){const c=authUI();c.append
 async function start0(ready){
  if(!C.url||!C.key||typeof supabase==='undefined'){authUI().append(el('h2','الإعداد ناقص'),el('p','حدّد SUPABASE_URL و SUPABASE_ANON_KEY ثم أعد البناء (راجع README).'));return}
  U.sb=supabase.createClient(C.url,C.key);
+ U.sb.auth.onAuthStateChange((event,session)=>{if(event==='PASSWORD_RECOVERY'&&session)showRecoveryPassword(ready,session)});
  const{data:{session}}=await U.sb.auth.getSession();
+ const hashParams=new URLSearchParams(location.hash.replace(/^#/,'').replace(/^\?/ ,''));
+ const queryParams=new URLSearchParams(location.search);
+ const recoveryLink=hashParams.get('type')==='recovery'||queryParams.get('type')==='recovery';
+ if(recoveryLink&&session){showRecoveryPassword(ready,session);return}
  if(!session)return login(ready);
  U.user=session.user;
  const gate=await checkDevice(session.access_token);
@@ -71,6 +76,25 @@ function login(ready,initialMessage=''){
  reset.onclick=()=>passwordSetup(c,pick,st,ready);
  c.append(el('h2','أهلًا بيك'),el('p','اختار الحساب. الدخول متاح للحسابين المحددين فقط، ولكل حساب جهازان كحد أقصى.','hint'),pick,pw,b1,reset,st)
 }
+let recoveryScreenOpen=false;
+function showRecoveryPassword(ready,session){
+ if(recoveryScreenOpen)return;
+ recoveryScreenOpen=true;
+ const c=authUI(),pw=el('input'),st=el('p','افتح الرابط من بريدك ثم عيّن كلمة مرور جديدة.','hint'),save=el('button','حفظ كلمة المرور','btn primary');
+ pw.type='password';pw.autocomplete='new-password';pw.placeholder='كلمة المرور الجديدة (8 أحرف على الأقل)';
+ save.onclick=async()=>{
+  if(pw.value.length<8){st.textContent='كلمة المرور لازم تكون 8 أحرف على الأقل.';return}
+  save.disabled=true;st.textContent='جارٍ حفظ كلمة المرور...';
+  const{data,error}=await U.sb.auth.updateUser({password:pw.value});
+  if(error){save.disabled=false;st.textContent='تعذّر حفظ كلمة المرور: '+error.message;return}
+  const accessToken=(await U.sb.auth.getSession()).data.session?.access_token;
+  if(!accessToken){save.disabled=false;st.textContent='تم تحديث كلمة المرور، لكن الجلسة انتهت. سجّل الدخول بكلمة المرور الجديدة.';return}
+  const gate=await checkDevice(accessToken);
+  if(!gate.ok){await U.sb.auth.signOut();st.textContent=gate.message+' سجّل الدخول بعد حل مشكلة الجهاز.';return}
+  U.user=data.user||session.user;history.replaceState(null,document.title,location.pathname+location.search);st.textContent='تم تحديث كلمة المرور بنجاح.';pairStep(ready)
+ };
+ c.append(el('h2','تعيين كلمة مرور جديدة'),pw,save,st)
+}
 function passwordSetup(c,pick,st,ready){
  c.querySelectorAll('.otp-step').forEach(n=>n.remove());
  const send=el('button','إرسال كود التحقق للإيميل','btn');
@@ -81,7 +105,7 @@ function passwordSetup(c,pick,st,ready){
  code.hidden=true;newPw.hidden=true;verify.hidden=true;
  send.onclick=async()=>{
   st.textContent='جارٍ إرسال كود التحقق...';
-  const{error}=await U.sb.auth.resetPasswordForEmail(pick.value);
+  const{error}=await U.sb.auth.resetPasswordForEmail(pick.value,{redirectTo:window.location.origin+'/'});
   if(error){st.textContent='تعذّر إرسال الكود: '+error.message;return}
   code.hidden=false;newPw.hidden=false;verify.hidden=false;st.textContent='راجع بريد الحساب المختار وأدخل كود التحقق.';
  };
