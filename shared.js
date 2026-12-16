@@ -33,17 +33,13 @@ async function start0(ready){
  const{data:{session}}=await U.sb.auth.getSession();
  if(!session)return login(ready);U.user=session.user;pairStep(ready)}
 function login(ready){const c=authUI(),em=el('input'),pw=el('input'),st=el('p','','hint');em.type='email';em.placeholder='البريد الإلكتروني';em.autocomplete='email';pw.type='password';pw.placeholder='كلمة المرور (6 أحرف على الأقل)';pw.autocomplete='current-password';
-const go=async up=>{st.textContent='...';const r=await(up?U.sb.auth.signUp({email:em.value.trim(),password:pw.value}):U.sb.auth.signInWithPassword({email:em.value.trim(),password:pw.value}));if(r.error){st.textContent=r.error.message;return}if(!r.data.session){st.textContent='تحقق من بريدك لتأكيد الحساب ثم سجّل الدخول.';return}U.user=r.data.session.user;pairStep(ready)};
-const b1=el('button','تسجيل الدخول','btn primary'),b2=el('button','إنشاء حساب','btn');b1.onclick=()=>go(false);b2.onclick=()=>go(true);
-c.append(el('h2','أهلًا بيك'),em,pw,el('div',null,'row'),st);c.children[3].append(b1,b2)}
+const go=async()=>{st.textContent='جارٍ تسجيل الدخول...';const email=em.value.trim().toLowerCase();if(!['eyadaymanzaki@gmail.com','drmennamostafa2@gmail.com'].includes(email)){st.textContent='هذا الحساب غير مسموح له بالدخول.';return}const r=await U.sb.auth.signInWithPassword({email,password:pw.value});if(r.error){st.textContent='تعذّر تسجيل الدخول. راجع البريد وكلمة المرور.';return}U.user=r.data.user;pairStep(ready)};
+const b1=el('button','تسجيل الدخول','btn primary');b1.onclick=go;
+c.append(el('h2','أهلًا بيك'),el('p','الدخول متاح للحسابين المحددين فقط.','hint'),em,pw,b1,st)}
 async function pairStep(ready){
  const{data,error}=await U.sb.from('pair_members').select('pair_id').eq('user_id',U.user.id).maybeSingle();
  if(error){authUI().append(el('p','تعذّر الاتصال: '+error.message,'err'));return}
  if(data){U.pair=data.pair_id;$('auth')?.remove();return ready()}
- const c=authUI(),st=el('p','','hint'),code=el('input');code.placeholder='كود المساحة من الطرف الآخر';
- const mk=el('button','إنشاء مساحة جديدة','btn primary'),jn=el('button','انضمام بالكود','btn');
- mk.onclick=async()=>{const r=await U.sb.rpc('create_pair');if(r.error){st.textContent=r.error.message;return}pairStep(ready)};
- jn.onclick=async()=>{const r=await U.sb.rpc('join_pair',{p_pair:code.value.trim()});if(r.error){st.textContent=r.error.message;return}pairStep(ready)};
- c.append(el('h2','ربط الحسابين'),el('p','أول حساب ينشئ المساحة ويرسل الكود للثاني (حد أقصى حسابين).','hint'),mk,el('hr'),code,jn,st)}
+ const c=authUI();c.append(el('h2','الحساب غير مرتبط'),el('p','هذا الحساب غير موجود ضمن مساحة Us. المسموح بها. تواصل مع صاحب المساحة.','err'))}
 U.logout=async()=>{await U.sb.auth.signOut();location.reload()};
 window.US=U})();
