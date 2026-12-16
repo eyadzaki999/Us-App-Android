@@ -12,7 +12,7 @@ const LBL={memory:'ذكرى',media:'صورة / فيديو / صوت',playlist:'Sp
 $('out').onclick=()=>US.logout();US.start(async()=>{await refresh();US.watch(refresh)});
 async function refresh(){try{await US.load()}catch(e){msg='خطأ: '+e.message}draw()}
 function field(lbl,node){const w=el('div');w.append(el('label',lbl),node);return w}
-function inp(v,type,ph){const i=el('input');i.type=type||'text';i.value=v||'';if(ph)i.placeholder=ph;return i}
+function inp(v,type,ph){const i=el('input');i.type=type||'text';i.value=v||'';if(['number','date','datetime-local'].includes(i.type))i.lang='en';if(ph)i.placeholder=ph;return i}
 function draw(){const tabs=$('tabs'),p=$('panel');tabs.replaceChildren();p.replaceChildren();
 US.SECTIONS.map(d=>US.secInfo(d.k)).sort((a,b)=>a.order-b.order).forEach(s=>{const b=el('button',s.title+(s.vis?'':' (مخفي)'),'btn'+(s.k===cur?' primary':''));b.onclick=()=>{cur=s.k;edit=null;msg='';draw()};tabs.append(b)});
 const s=US.secInfo(cur);if(msg)p.append(el('p',msg,msg.startsWith('خطأ')?'err':'ok'));
