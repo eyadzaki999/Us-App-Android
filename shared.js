@@ -81,7 +81,7 @@ function passwordSetup(c,pick,st,ready){
  code.hidden=true;newPw.hidden=true;verify.hidden=true;
  send.onclick=async()=>{
   st.textContent='جارٍ إرسال كود التحقق...';
-  const{error}=await U.sb.auth.signInWithOtp({email:pick.value,options:{shouldCreateUser:false}});
+  const{error}=await U.sb.auth.resetPasswordForEmail(pick.value);
   if(error){st.textContent='تعذّر إرسال الكود: '+error.message;return}
   code.hidden=false;newPw.hidden=false;verify.hidden=false;st.textContent='راجع بريد الحساب المختار وأدخل كود التحقق.';
  };
@@ -89,7 +89,7 @@ function passwordSetup(c,pick,st,ready){
   if(!/^\d{6}$/.test(code.value.trim())){st.textContent='اكتب كود التحقق المكوّن من 6 أرقام.';return}
   if(newPw.value.length<8){st.textContent='كلمة المرور لازم تكون 8 أحرف على الأقل.';return}
   st.textContent='جارٍ التحقق...';
-  const{data,error}=await U.sb.auth.verifyOtp({email:pick.value,token:code.value.trim(),type:'email'});
+  const{data,error}=await U.sb.auth.verifyOtp({email:pick.value,token:code.value.trim(),type:'recovery'});
   if(error||!data.session){st.textContent='الكود غير صحيح أو انتهت صلاحيته.';return}
   const{error:pwError}=await U.sb.auth.updateUser({password:newPw.value});
   if(pwError){st.textContent='تم التحقق، لكن تعيين كلمة المرور فشل: '+pwError.message;return}
