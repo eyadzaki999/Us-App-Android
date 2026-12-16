@@ -47,8 +47,8 @@ if(['memory','event'].includes(kind))f.append(field('التاريخ',da));
 if(kind==='capsule')f.append(field('موعد الفتح',un));
 f.append(field(kind==='quiz'?'الإجابة':'النص / الوصف',bo));
 const lp=el('label','منشور (غير ذلك = مسودة)');lp.append(pu);f.append(lp);
-const sv=el('button',x?'حفظ التعديل':'إضافة','btn primary');f.append(sv);if(x){const cn=el('button','إلغاء','btn');cn.onclick=()=>{edit=null;draw()};f.append(cn)}f.append(st);
-sv.onclick=async()=>{st.className='err';st.textContent='';const meta={...m};
+const sv=el('button',x?'حفظ التعديل':'إضافة','btn primary');sv.type='button';f.append(sv);if(x){const cn=el('button','إلغاء','btn');cn.onclick=()=>{edit=null;draw()};f.append(cn)}f.append(st);
+sv.onclick=async(ev)=>{ev.preventDefault();if(sv.disabled)return;sv.disabled=true;sv.textContent='جارٍ الحفظ...';st.className='hint';st.textContent=kind==='media'?'جارٍ تجهيز الصورة ورفعها...':'جارٍ الحفظ...';const meta={...m};
 try{if(kind==='playlist'){if(!US.spotify(ur.value))throw Error('رابط Spotify غير صالح');meta.url=ur.value.trim()}
 let sp=x&&x.storage_path||null;
 if(kind==='media'){const file=fi.files[0];if(file){const u=await US.upload(file);if(sp)await US.sb.storage.from('us-media').remove([sp]);sp=u.path;meta.mtype=u.mtype;delete meta.url}else if(ur.value.trim()){const u=US.safeUrl(ur.value.trim());if(!u)throw Error('الرابط غير صالح (http/https فقط)');meta.url=u;if(!meta.mtype||!file)meta.mtype=/\.(mp4|webm|mov|m4v)(\?|$)/i.test(u)?'video':/\.(mp3|wav|ogg|m4a)(\?|$)/i.test(u)?'audio':'image';sp=null}else if(!sp)throw Error('ارفع ملف أو ضع رابط')}
@@ -56,6 +56,6 @@ if(['memory','event'].includes(kind))meta.date=da.value;
 if(!ti.value.trim()&&kind!=='media')throw Error('العنوان مطلوب');
 const row={title:ti.value.trim(),body:bo.value.trim(),metadata:meta,storage_path:sp,unlock_at:kind==='capsule'&&un.value?new Date(un.value).toISOString():null,published:pu.checked,updated_at:new Date().toISOString()};
 const r=x?await US.sb.from('content').update(row).eq('id',x.id):await US.sb.from('content').insert({...row,pair_id:US.pair,created_by:US.user.id,kind,sort_order:US.content.filter(z=>z.kind===kind).length});
-if(r.error)throw r.error;edit=null;msg=x?'تم حفظ التعديل':'تمت الإضافة';await refresh()}catch(e){st.textContent='خطأ: '+(e.message||e)}};
+if(r.error)throw r.error;edit=null;msg=x?'تم حفظ التعديل':'تمت الإضافة';await refresh()}catch(e){st.className='err';st.textContent='خطأ: '+(e.message||String(e))}finally{sv.disabled=false;sv.textContent=x?'حفظ التعديل':'إضافة'}};
 return f}
 </script></body></html>
