@@ -62,7 +62,15 @@ async function checkDevice(accessToken){
 function login(ready,initialMessage=''){
  const c=authUI(),pick=el('select'),pw=el('input'),st=el('p',initialMessage,'hint');
  ACCOUNTS.forEach(a=>{const o=el('option',a.name);o.value=a.email;pick.append(o)});
- pw.type='password';pw.placeholder='كلمة المرور';pw.autocomplete='current-password';
+ pw.type='password';pw.placeholder='كلمة المرور (اختياري)';pw.autocomplete='current-password';
+ const link=el('button','إرسال رابط تسجيل الدخول للإيميل','btn primary');
+ link.onclick=async()=>{
+  link.disabled=true;st.textContent='جارٍ إرسال رابط الدخول...';
+  const{error}=await U.sb.auth.signInWithOtp({email:pick.value,options:{emailRedirectTo:window.location.origin+'/',shouldCreateUser:false}});
+  link.disabled=false;
+  if(error){st.textContent='تعذّر إرسال رابط الدخول: '+error.message;return}
+  st.textContent='تم إرسال رابط دخول للحساب المختار. افتح الرسالة من نفس الجهاز واضغط الرابط، ثم ارجع للموقع.';
+ };
  const go=async()=>{
   st.textContent='جارٍ تسجيل الدخول...';
   const r=await U.sb.auth.signInWithPassword({email:pick.value,password:pw.value});
@@ -71,10 +79,11 @@ function login(ready,initialMessage=''){
   if(!gate.ok){await U.sb.auth.signOut();st.textContent=gate.message;return}
   U.user=r.data.user;pairStep(ready)
  };
- const b1=el('button','تسجيل الدخول','btn primary');b1.onclick=go;
- const reset=el('button','إنشاء كلمة مرور / نسيت كلمة المرور','btn');reset.type='button';
+ const b1=el('button','تسجيل الدخول بكلمة المرور','btn');
+ b1.onclick=go;
+ const reset=el('button','تعيين / استعادة كلمة المرور','btn');reset.type='button';
  reset.onclick=()=>passwordSetup(c,pick,st,ready);
- c.append(el('h2','أهلًا بيك'),el('p','اختار الحساب. الدخول متاح للحسابين المحددين فقط، ولكل حساب جهازان كحد أقصى.','hint'),pick,pw,b1,reset,st)
+ c.append(el('h2','أهلًا بيك'),el('p','الدخول متاح للحسابين المحددين فقط، ولكل حساب جهازان كحد أقصى.','hint'),pick,link,el('p','أو استخدم كلمة المرور الحالية:' ,'hint'),pw,b1,reset,st)
 }
 let recoveryScreenOpen=false;
 function showRecoveryPassword(ready,session){
