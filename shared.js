@@ -61,7 +61,7 @@ function login(ready,initialMessage=''){
  const go=async()=>{
   st.textContent='جارٍ تسجيل الدخول...';
   const r=await U.sb.auth.signInWithPassword({email:pick.value,password:pw.value});
-  if(r.error){st.textContent='تعذّر تسجيل الدخول. راجع كلمة المرور.';return}
+  if(r.error){st.textContent='فشل تسجيل الدخول: '+(r.error.message||'خطأ غير معروف')+(r.error.status?' ('+r.error.status+')':'');return}
   const gate=await checkDevice(r.data.session.access_token);
   if(!gate.ok){await U.sb.auth.signOut();st.textContent=gate.message;return}
   U.user=r.data.user;pairStep(ready)
