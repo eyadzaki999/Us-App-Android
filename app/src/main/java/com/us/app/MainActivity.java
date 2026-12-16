@@ -27,7 +27,7 @@ public class MainActivity extends Activity {
     private TextView errorText;
 
     private static final String WEBSITE_URL =
-            "https://us-app-android.vercel.app/";
+            "https://us-app-android.vercel.app/admin.html";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
