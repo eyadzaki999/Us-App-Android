@@ -1,4 +1,4 @@
-name: Build Us and Admin Android APK
+name: Build Us Admin Android APK
 
 on:
   workflow_dispatch:
@@ -12,7 +12,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,25 +27,19 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Generate Android launcher icon
+      - name: Generate admin launcher icon
         run: |
           sudo apt-get update
           sudo apt-get install -y librsvg2-bin
-          mkdir -p app/src/main/res/mipmap-nodpi
-          rsvg-convert -w 512 -h 512 app/src/main/icon.svg > app/src/main/res/mipmap-nodpi/ic_launcher.png
-          rsvg-convert -w 512 -h 512 app/src/admin/icon.svg > app/src/admin/res/mipmap-nodpi/ic_admin_launcher.png
+          mkdir -p app/src/admin/res/mipmap-nodpi
+          rsvg-convert -w 512 -h 512 app/src/admin/icon.svg > app/src/admin/res/mipmap-nodpi/ic_launcher.png
 
-      - name: Build APK
-        run: gradle assembleDebug assembleAdminDebug
+      - name: Build admin APK
+        run: gradle assembleAdminDebug
 
-      - name: Upload Public App APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: Us-Admin-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
-
-      - name: Upload Admin App APK
+      - name: Upload admin APK
         uses: actions/upload-artifact@v4
         with:
           name: Us-Admin-APK
           path: app/build/outputs/apk/admin/debug/app-admin-debug.apk
+          if-no-files-found: error
