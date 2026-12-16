@@ -86,7 +86,7 @@ function passwordSetup(c,pick,st,ready){
   code.hidden=false;newPw.hidden=false;verify.hidden=false;st.textContent='راجع بريد الحساب المختار وأدخل كود التحقق.';
  };
  verify.onclick=async()=>{
-  if(!/^\\d{6}$/.test(code.value.trim())){st.textContent='اكتب كود التحقق المكوّن من 6 أرقام.';return}
+  if(!/^\d{6}$/.test(code.value.trim())){st.textContent='اكتب كود التحقق المكوّن من 6 أرقام.';return}
   if(newPw.value.length<8){st.textContent='كلمة المرور لازم تكون 8 أحرف على الأقل.';return}
   st.textContent='جارٍ التحقق...';
   const{data,error}=await U.sb.auth.verifyOtp({email:pick.value,token:code.value.trim(),type:'email'});
