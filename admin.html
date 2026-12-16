@@ -73,6 +73,7 @@ if(['memory','event'].includes(kind))meta.date=da.value;
 if(!ti.value.trim())throw Error('العنوان مطلوب');
 const row={title:ti.value.trim(),body:bo.value.trim(),metadata:meta,storage_path:null,unlock_at:kind==='capsule'&&un.value?new Date(un.value).toISOString():null,published:pu.checked,updated_at:new Date().toISOString()};
 const r=x?await US.sb.from('content').update(row).eq('id',x.id):await US.sb.from('content').insert({...row,pair_id:US.pair,created_by:US.user.id,kind,sort_order:US.content.filter(z=>z.kind===kind).length});
+if(r.error)throw r.error;edit=null;msg=x?'تم حفظ التعديل':'تمت الإضافة';await refresh()
 }catch(e){st.className='err';st.textContent='خطأ: '+(e.message||String(e))}finally{sv.disabled=false;sv.textContent=x?'حفظ التعديل':'إضافة'}};
 return f}
 </script></body></html>
