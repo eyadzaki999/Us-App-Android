@@ -21,6 +21,9 @@ android {
 
     flavorDimensions += 'edition'
     productFlavors {
+        standard {
+            dimension 'edition'
+        }
         admin {
             dimension 'edition'
             applicationIdSuffix '.admin'
