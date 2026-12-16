@@ -1,7 +1,7 @@
 (()=>{
 const C=window.US_CONFIG||{},$=id=>document.getElementById(id);
 const SECTIONS=[
-{k:'home',t:'مساحتنا',d:'مكان يجمع حكاياتنا وذكرياتنا.'},
+{k:'home',t:'M&E',d:'مكان يجمع حكاياتنا وذكرياتنا.'},
 {k:'timeline',t:'شريط الذكريات',kind:'memory'},
 {k:'gallery',t:'ألبوم الصور',kind:'media'},
 {k:'talk',t:'نتكلم',d:'اتكلم بصراحة وهدوء.',btn:'إرسال الرسالة'},
